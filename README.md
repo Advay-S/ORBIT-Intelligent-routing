@@ -38,6 +38,10 @@ While the Joint bandit suffers an initial sample-complexity penalty, it converge
 ![Pareto Frontier](docs/fig_pareto.png)
 *ORBIT sits on the Pareto frontier: it achieves >95% PSR with sub-second latency, avoiding the queue saturation that plagues the Random Forest baseline.*
 
+![Bar](docs/fig_bar.jpg)
+*It is a simple horizontal or vertical bar chart comparing the final Payment Success Rate (PSR) of all five routing models.*
+
+
 ## 🏗️ System Architecture
 
 ```mermaid
