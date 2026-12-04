@@ -67,7 +67,7 @@ flowchart TD
     J -->|Customer Error Z9/Z7| L[Discard Update]:::fault
     K --> N[Update Matrices]:::feedback
     N -.->|Online Learning Loop| D
-
+```
 ## 🖥️ Interactive Dashboard
 Don't just read the logs—see the algorithm learn! We built a Streamlit dashboard to visualize the Pareto frontier, the convergence curves, and per-rail success rates.
 ```bash
