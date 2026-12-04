@@ -17,7 +17,7 @@ from orbit.simulator.context import RAIL_DISTRIBUTION
 
 SEED = 42
 WARMUP_SECONDS = 100.0
-EVALUATION_SECONDS = 200.0
+EVALUATION_SECONDS = 100000.0
 BASELINE_RATE = 30.0
 BURST_RATE = 350.0
 BURST_START = 40.0
@@ -111,7 +111,7 @@ def _metrics(records: list[TransactionRecord]) -> dict[str, Any]:
 # ── Output ───────────────────────────────────────────────────────────────────
 
 def _print_comparison(results: list[tuple[str, list[TransactionRecord]]]) -> None:
-    print("\n## Overall comparison (200-second evaluation)\n")
+    print("\n## Overall comparison\n")
     print(
         "| Router | Txns | PSR | Mean Lat (ms) | P95 Lat (ms) | Failed "
         "| Recovery Lag (txn) | Cumulative Regret |"

@@ -52,8 +52,17 @@ class DiscountedLinUCBRouter(BaseRouter):
         hour_sin = math.sin(2 * math.pi * hour / 24)
         hour_cos = math.cos(2 * math.pi * hour / 24)
         amount_log = math.log1p(amount) / math.log1p(500_000)
-        return np.array([[1.0, *issuer_onehot, issuer_other,
-                          network_2g, network_4g, hour_sin, hour_cos, amount_log]])
+        features = [
+            1.0,
+            *issuer_onehot,
+            issuer_other,
+            network_2g,
+            network_4g,
+            hour_sin,
+            hour_cos,
+            amount_log,
+        ]
+        return np.array(features, dtype=float).reshape(-1, 1)
 
     def route(self, context: Any, now: float) -> tuple[str, str]:
         x = self._get_context_vector(context)
@@ -69,15 +78,17 @@ class DiscountedLinUCBRouter(BaseRouter):
         for arm in eligible_arms:
             A_inv = np.linalg.inv(self.A[arm])
             theta = A_inv.dot(self.b[arm])
-            confidence = self.alpha * float(np.sqrt(x.T.dot(A_inv).dot(x)))
-            scores[arm] = float(theta.T.dot(x) + confidence)
+            variance = x.T.dot(A_inv).dot(x).item()
+            confidence = self.alpha * math.sqrt(max(variance, 0.0))
+            exploitation = theta.T.dot(x).item()
+            scores[arm] = exploitation + confidence
         best = max(scores, key=scores.get)
         if self.joint:
             rail, gateway = best.split(":", 1)
         else:
             rail, gateway = context_rail, best
         return (rail, gateway)
-
+    
     @staticmethod
     def _compute_reward(success: bool, error_code: str | None) -> float | None:
         if success:

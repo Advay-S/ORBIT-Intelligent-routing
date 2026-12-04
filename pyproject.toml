@@ -18,6 +18,7 @@ dependencies = [
     "prometheus-client>=0.20.0",
     "streamlit>=1.35.0",
     "pydantic>=2.7.0",
+    "matplotlib>=3.11.2",
 ]
 
 [project.optional-dependencies]
