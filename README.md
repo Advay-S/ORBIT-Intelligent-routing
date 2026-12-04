@@ -41,6 +41,8 @@ While the Joint bandit suffers an initial sample-complexity penalty, it converge
 ![Bar](docs/fig_bar.jpg)
 *It is a simple horizontal or vertical bar chart comparing the final Payment Success Rate (PSR) of all five routing models.*
 
+![Heatmap](docs/fig_heatmap.jpg)
+The heatmap represents the success rate of every gateway across every rail*
 
 ## 🏗️ System Architecture
 
