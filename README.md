@@ -32,10 +32,10 @@ While the Joint bandit suffers an initial sample-complexity penalty, it converge
 
 ## 📈 Visualizing the Breakthrough
 
-![PSR Convergence Curve](docs/images/fig_convergence.png)
+![PSR Convergence Curve](docs/fig_convergence_page-0001.jpg)
 *The Joint bandit initially underperforms due to exploration costs, but overtakes the sequential baseline at scale (10,000s).*
 
-![Pareto Frontier](docs/images/fig_pareto.png)
+![Pareto Frontier](docs/fig_pareto.png)
 *ORBIT sits on the Pareto frontier: it achieves >95% PSR with sub-second latency, avoiding the queue saturation that plagues the Random Forest baseline.*
 
 ## 🏗️ System Architecture
