@@ -217,15 +217,7 @@ BANK_CONFIGURATIONS: dict[str, BankConfiguration] = {
 }
 
 
-class BankNode: 
-
-    _TIER_PARAMETERS = {
-       BankTier.LARGE_PRIVATE: (72.0,  6.0,  0.70),
-       BankTier.LARGE_PSU:     (24.0,  12.0, 0.50),
-       BankTier.MID:           (48.0,  8.0,  0.55),
-       BankTier.SFB:           (12.0,  18.0, 0.40),
-    }
-
+class BankNode:
     _NETWORK_MOD = {
         "5G": 1.0, "WIFI" : 1.0 , "4G": 0.98 , "2G": 0.88
     }
@@ -235,24 +227,40 @@ class BankNode:
     def __init__(self, env: simpy.Environment, config: BankConfiguration):
         self.env      = env
         self.config   = config
-        self.state    = BankState.HEALTHY
+        self._state = BankState.HEALTHY
+        self._forced_state: BankState | None = None
         self.resource = simpy.Resource(env, capacity=config.capacity)
         self._proc    = env.process(self.simulate_outages())  
 
+    @property
+    def state(self) -> BankState:
+        """Return an injected fault state when one is active."""
+        return self._forced_state or self._state
+
+    @state.setter
+    def state(self, state: BankState) -> None:
+        self._state = state
+
+    def force_state(self, state: BankState) -> None:
+        self._forced_state = state
+
+    def clear_forced_state(self) -> None:
+        self._forced_state = None
+
     def simulate_outages(self):
-        mtbo_hours , dur_minutes , p_deg = self._TIER_PARAMETERS[self.config.tier]
-        rate_of_outages_per_second = 1/(mtbo_hours * 3600)
+        outages_per_second = self.config.outage_rate / 86_400
+        if outages_per_second <= 0 or self.config.mean_outage_duration <= 0:
+            return
 
-        while True : #wait till the next outage occurs 
-            yield self.env.timeout(random.expovariate(rate_of_outages_per_second))
-
-            self.state = BankState.DEGRADED if random.random() < p_deg else BankState.DOWN
-
-
-#Here it simulates the duration of the outage and then returns to healthy state
-            yield self.env.timeout(
-                random.expovariate(1.0 / (dur_minutes * 60))
+        mean_duration_seconds = self.config.mean_outage_duration * 60
+        while True:
+            yield self.env.timeout(random.expovariate(outages_per_second))
+            self.state = (
+                BankState.DEGRADED
+                if random.random() < self.config.degradation_probability
+                else BankState.DOWN
             )
+            yield self.env.timeout(random.expovariate(1.0 / mean_duration_seconds))
             self.state = BankState.HEALTHY
 
     def effective_psr(self, network_type: str) -> float:
@@ -276,29 +284,19 @@ class BankNode:
 
     def _sample_latency(self) -> float: 
         """
-        Returns a latency sample in seconds based on the bank's log-normal latency distribution.
+        Returns a latency sample in milliseconds from the bank's log-normal distribution.
         Pure function. No yield. Reads config → returns float.
         """
-        mu = self.config.latency_mu 
-        #Why 0.6 for mu? In a log-normal distribution, 
-        #adding 0.6 to mu multiplies the median latency 
-        # by e^0.6 (approximately 1.82). This means that during a degraded state, 
-        # the baseline processing time becomes roughly 82% slower. 
-        # If a healthy bank usually takes 100ms, a degraded one will hover around 182ms.
-        
+        mu = self.config.latency_mu
         sigma = self.config.latency_sigma
-        # Why 0.15 for sigma? This increases the variance in the log space. 
-        # While 0.15 seems small, it exponentially widens the "long tail" of the distribution. 
-        # This simulates the jitter of a struggling server, generating occasional extreme outliers 
-        # (e.g., a transaction randomly hanging for 3000ms before succeeding).
-       
-
-        mu += 0.6 
-        sigma += 0.15
+        if self.state == BankState.DEGRADED:
+            mu += 0.6
+            sigma += 0.15
 
         return float(np.random.lognormal(mean=mu, sigma=sigma))
+
     def _classify_errors(self, network: str) -> str :
-         """Classifies the type of error based on the bank's state and network type.
+        """Classifies the type of error based on the bank's state and network type.
         Pure function. No yield. Reads state + network → returns str.
          U28 → bank DOWN (unreachable)
         U30 → debit failed, bank-side (routing-relevant)
@@ -306,20 +304,23 @@ class BankNode:
         Z9  → insufficient funds (customer-caused — classifier discards this)
         Z7  → rate limit exceeded
         """
-         if self.state == BankState.DOWN:
+        if self.state == BankState.DOWN:
             return "U28"    
-         if self.state == BankState.DEGRADED:
+        if self.state == BankState.DEGRADED:
             return "U30"
-         if network == "2G":   return "U69"    
+        if network == "2G":
+            return "U69"
 
-         return random.choices(["Z9", "Z7", "U69", "U30"], 
-                               weights=[0.45, 0.25, 0.20, 0.10])[0]
+        return random.choices(
+            ["Z9", "Z7", "U69", "U30"],
+            weights=[0.45, 0.25, 0.20, 0.10],
+        )[0]
 
     def process_transaction(self, ctx) :
         """
         Simulates processing a transaction through the bank node.
-        Returns a tuple of (latency in seconds, error code).
-        This is a generator function that yields to the simpy environment.
+        Returns a result dictionary with success, error_code, and latency_ms.
+        This generator yields to the SimPy environment.
         """
 
         if self.state == BankState.DOWN:
@@ -338,15 +339,13 @@ class BankNode:
 
             psr     = self.effective_psr(ctx.network)
             success = random.random() < psr
-            error   = None if success else self._classify_error(ctx.network)
+            error   = None if success else self._classify_errors(ctx.network)
 
             return {
                 "success":    success,
                 "error_code": error,
                 "latency_ms": (self.env.now - start) * 1000,
             }
-    
 
 
 
-        
